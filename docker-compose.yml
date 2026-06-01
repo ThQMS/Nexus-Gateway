@@ -1,0 +1,144 @@
+services:
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      UPSTREAM_TIMEOUT_MS: 5000
+      GATEWAY_VERSION: 0.1.0
+      IP_ALLOWLIST: ''
+      REDIS_URL: redis://redis:6379
+      USERS_SERVICE_URL: http://users-service:4001
+      PUBLIC_SERVICE_URL: http://public-service:4002
+    ports:
+      - '3000:3000'
+    depends_on:
+      redis:
+        condition: service_healthy
+      users-service:
+        condition: service_started
+      public-service:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - gateway-network
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: api-gateway-redis
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - gateway-network
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: api-gateway-prometheus
+    ports:
+      - '9090:9090'
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - gateway-network
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: api-gateway-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - '3001:3000'
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - gateway-network
+
+  users-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: api-gateway-users-service
+    command: ['node', 'mocks/users-service/server.js']
+    environment:
+      SERVICE_NAME: users-service
+      HOST: 0.0.0.0
+      PORT: 4001
+    ports:
+      - '4001:4001'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gateway-network
+
+  public-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: api-gateway-public-service
+    command: ['node', 'mocks/public-service/server.js']
+    environment:
+      SERVICE_NAME: public-service
+      HOST: 0.0.0.0
+      PORT: 4002
+    ports:
+      - '4002:4002'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gateway-network
+
+networks:
+  gateway-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  prometheus-data:
+  grafana-data:
