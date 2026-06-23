@@ -7,15 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [0.1.0] - 2026-06-23
 
-- Open source project metadata: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
-  `SECURITY.md`, `CHANGELOG.md` and `.editorconfig`.
-- GitHub configuration: CI workflow, issue and pull request templates, and
-  Dependabot configuration.
-- `format:check` npm script and README badges.
-
-## [0.1.0] - 2026-06-01
+First public release.
 
 ### Added
 
@@ -36,6 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker Compose stack with Redis, Prometheus, Grafana and mock upstream
   services.
 - Vitest unit test suite.
+
+### Project
+
+- Open source project metadata: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+  `SECURITY.md`, `CHANGELOG.md` and `.editorconfig`.
+- GitHub configuration: CI workflow, issue and pull request templates, and
+  Dependabot configuration.
+- `format:check` npm script, README badges and Mermaid architecture, request
+  lifecycle and rate-limiting diagrams.
 
 [Unreleased]: https://github.com/ThQMS/Nexus-Gateway/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/ThQMS/Nexus-Gateway/releases/tag/v0.1.0
