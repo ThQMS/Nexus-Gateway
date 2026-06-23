@@ -9,32 +9,85 @@ A production-oriented API Gateway built with Node.js, Fastify, TypeScript, Redis
 
 This project is designed as an open source backend/infra portfolio project. It demonstrates reverse proxy routing, dynamic YAML configuration, JWT authentication, distributed rate limiting, observability and containerized local infrastructure.
 
+## Table of Contents
+
+- [Architecture](#architecture)
+- [Request Lifecycle](#request-lifecycle)
+- [Stack](#stack)
+- [Features](#features)
+- [Running with Docker Compose](#running-with-docker-compose)
+- [Configuring routes.yaml](#configuring-routesyaml)
+- [Rate Limiting](#rate-limiting)
+- [Prometheus Metrics](#prometheus-metrics)
+- [Local Development](#local-development)
+- [Technical Decisions](#technical-decisions)
+- [Known Limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+
 ## Architecture
 
-```text
-Client
-  |
-  v
-Node API Gateway :3000
-  |
-  |-- / dashboard
-  |-- /health
-  |-- /metrics
-  |
-  |-- Route matching from config/routes.yaml
-  |-- Optional JWT authentication
-  |-- Redis-backed rate limiting
-  |-- Request/response header transformation
-  |
-  +--> users-service :4001
-  +--> public-service :4002
+The gateway sits in front of one or more upstream services. It matches each request
+to a route, applies authentication and rate limiting, and proxies it upstream while
+exporting metrics that Prometheus scrapes and Grafana visualizes.
 
-Prometheus :9090 ---> scrapes Node API Gateway /metrics
-Grafana    :3001 ---> reads Prometheus datasource and loads provisioned dashboard
-Redis      :6379 ---> sliding window rate limit state
+```mermaid
+flowchart LR
+    client(["Client"])
+
+    subgraph gw["Node API Gateway :3000"]
+        direction TB
+        endpoints["/ dashboard<br/>/health<br/>/metrics"]
+        proxy["Reverse proxy<br/>route matching"]
+    end
+
+    subgraph up["Upstream services"]
+        users["users-service :4001"]
+        public["public-service :4002"]
+    end
+
+    redis[("Redis :6379<br/>sliding window state")]
+    prom["Prometheus :9090"]
+    graf["Grafana :3001"]
+
+    client -->|HTTP| gw
+    proxy -->|/users| users
+    proxy -->|/public| public
+    proxy <-->|rate limit| redis
+    prom -.->|scrape /metrics| gw
+    graf -.->|query| prom
 ```
 
 The gateway loads route definitions from `config/routes.yaml`, validates them with Zod, and watches the file for valid runtime reloads. Prometheus scrapes gateway metrics from `/metrics`, while Grafana is provisioned with the Prometheus datasource and an API Gateway dashboard at startup.
+
+## Request Lifecycle
+
+Every request flows through a fixed middleware pipeline. Cross-cutting concerns run
+first (request ID, IP allowlist), then route-specific decisions (authentication, rate
+limiting) run only after a route is matched, because their behavior comes from
+`config/routes.yaml`.
+
+```mermaid
+flowchart TD
+    A["Incoming request"] --> B["Assign / reuse X-Request-ID"]
+    B --> C{"Client IP allowed?"}
+    C -->|No| C1["403 Forbidden"]
+    C -->|Yes| D{"Route prefix matches?"}
+    D -->|No| D1["404 Not Found"]
+    D -->|Yes| E{"Auth required?"}
+    E -->|No| G{"Within rate limit?"}
+    E -->|Yes| F{"Valid Bearer JWT?"}
+    F -->|Missing token| F1["401 Unauthorized"]
+    F -->|Invalid token| F2["403 Forbidden"]
+    F -->|Valid| G
+    G -->|No| G1["429 Too Many Requests"]
+    G -->|Yes| H["Transform request headers<br/>strip sensitive + hop-by-hop"]
+    H --> I{"Upstream responds<br/>before timeout?"}
+    I -->|"No / error"| I1["502 Bad Gateway"]
+    I -->|Yes| J["Transform response headers"]
+    J --> K["Return response to client"]
+```
 
 ## Stack
 
@@ -159,7 +212,37 @@ Route fields:
 
 Invalid configuration stops startup with a detailed validation error. After startup, invalid hot reload changes are logged and the last valid in-memory configuration remains active.
 
-## Example 429 Response
+## Rate Limiting
+
+Rate limiting is distributed and backed by Redis, so limits hold across multiple gateway replicas. Each route declares its own limit and one of three strategies:
+
+| Strategy    | Key                                | Use case                       |
+| ----------- | ---------------------------------- | ------------------------------ |
+| `per_ip`    | route prefix + client IP           | Public, unauthenticated routes |
+| `per_token` | route prefix + validated token sub | Authenticated, per-user limits |
+| `per_route` | route prefix only                  | Global cap for a route         |
+
+A single Redis sorted set per key holds request timestamps. A Lua script makes the window cleanup, counting and insertion atomic, which avoids race conditions under concurrent requests.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant GW as Gateway
+    participant R as Redis
+
+    C->>GW: Request to a rate-limited route
+    GW->>GW: Build key by strategy<br/>(per_ip / per_token / per_route)
+    GW->>R: Atomic Lua script
+    Note over R: 1. Drop timestamps older than the window<br/>2. Count remaining entries<br/>3. Insert current timestamp if allowed
+    R-->>GW: count, limit, reset_at
+    alt within limit
+        GW-->>C: Proxied response + X-RateLimit-* headers
+    else limit exceeded
+        GW-->>C: 429 + Retry-After
+    end
+```
+
+### Example 429 Response
 
 When a request exceeds its route limit, the gateway returns `429 Too Many Requests`:
 
