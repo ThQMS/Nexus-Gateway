@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write .",
-    "check": "npm run lint && npm test && npm run build"
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm test && npm run build"
   },
   "keywords": [
     "api-gateway",
@@ -24,8 +25,16 @@
     "grafana",
     "reverse-proxy"
   ],
-  "author": "",
+  "author": "Thiago Henrique",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ThQMS/Nexus-Gateway.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ThQMS/Nexus-Gateway/issues"
+  },
+  "homepage": "https://github.com/ThQMS/Nexus-Gateway#readme",
   "dependencies": {
     "chokidar": "^5.0.0",
     "dotenv": "^16.4.7",
