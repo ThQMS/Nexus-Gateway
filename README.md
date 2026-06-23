@@ -1,5 +1,10 @@
 # Node API Gateway
 
+[![CI](https://github.com/ThQMS/Nexus-Gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/ThQMS/Nexus-Gateway/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg)](https://www.typescriptlang.org/)
+
 A production-oriented API Gateway built with Node.js, Fastify, TypeScript, Redis, Prometheus and Grafana.
 
 This project is designed as an open source backend/infra portfolio project. It demonstrates reverse proxy routing, dynamic YAML configuration, JWT authentication, distributed rate limiting, observability and containerized local infrastructure.
@@ -197,26 +202,6 @@ Custom gateway metrics:
 
 The application also exports default Node.js process metrics from `prom-client`.
 
-## Grafana Screenshots
-
-Expected dashboard panels:
-
-```text
-[Placeholder: Grafana dashboard overview with all API Gateway panels]
-```
-
-```text
-[Placeholder: Total requests and requests by status code]
-```
-
-```text
-[Placeholder: p95/p99 latency panel]
-```
-
-```text
-[Placeholder: rate limited requests, upstream errors and active connections]
-```
-
 ## Local Development
 
 Install dependencies:
@@ -266,7 +251,6 @@ npm run build
 - The gateway does not terminate TLS by itself; place it behind a TLS-capable reverse proxy or load balancer.
 - `X-Forwarded-For` is trusted for local/demo deployments; production deployments should only accept it from trusted proxies.
 - No persistent request tracing is implemented yet.
-- Grafana screenshots are represented as placeholders in this repository.
 
 ## Roadmap
 
@@ -277,9 +261,14 @@ npm run build
 - Add retry policies with bounded backoff for idempotent requests.
 - Add mTLS or API key authentication modes.
 - Add Docker healthchecks for all services.
-- Add CI pipeline for lint, tests and build.
 - Add k6 or autocannon load test scenarios.
+
+## Contributing
+
+Contributions are welcome! Please read the [Contributing Guide](./CONTRIBUTING.md) and
+the [Code of Conduct](./CODE_OF_CONDUCT.md) before opening an issue or pull request.
+Security issues should be reported privately as described in [SECURITY.md](./SECURITY.md).
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](./LICENSE).
