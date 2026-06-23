@@ -37,7 +37,7 @@
   "homepage": "https://github.com/ThQMS/Nexus-Gateway#readme",
   "dependencies": {
     "chokidar": "^5.0.0",
-    "dotenv": "^16.4.7",
+    "dotenv": "^17.4.2",
     "fastify": "^5.2.1",
     "ipaddr.js": "^2.4.0",
     "jose": "^6.2.3",
